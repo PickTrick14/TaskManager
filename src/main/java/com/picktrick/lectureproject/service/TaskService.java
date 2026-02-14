@@ -94,4 +94,25 @@ public class TaskService {
                 task.getPriority()
         );
     }
+
+    public Task startTask(Long id) {
+        TaskEntity task = repository.findById(id).orElseThrow(
+                () -> new EntityNotFoundException("No task with `id`=" + id)
+        );
+
+        if (task.getAssignedUserId() == null) {
+            throw new IllegalArgumentException("For task with `id`=" + id + "user is not assigned");
+        }
+
+        List<TaskEntity> userTasks = repository.findAllByAssignedUserId(task.getAssignedUserId());
+
+        if (userTasks.size() > 4) {
+            throw new IllegalStateException("User with `id`=" + task.getAssignedUserId() + "is too busy (have more than 5 tasks");
+        }
+
+        task.setStatus(TaskStatus.IN_PROGRESS);
+
+        TaskEntity saveTask = repository.save(task);
+        return toTask(saveTask);
+    }
 }
