@@ -7,6 +7,7 @@ import com.picktrick.lectureproject.meta.TaskStatus;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
@@ -30,12 +31,12 @@ public class TaskService {
     }
 
     public Task createTask(Task newTask) {
-        if (newTask.id() != null) {
-            throw new IllegalArgumentException("Id is not empty");
+        if (newTask.status() != null) {
+            throw new IllegalArgumentException("Status is not empty");
         }
 
-        if (newTask.status() != null) {
-            throw new IllegalArgumentException("Task is not empty");
+        if (newTask.createDateTime().isAfter(newTask.deadlineDate())) {
+            throw new IllegalArgumentException("Deadline date is after than creation date");
         }
 
         TaskEntity task = new TaskEntity(
@@ -45,6 +46,7 @@ public class TaskService {
                 TaskStatus.CREATED,
                 newTask.createDateTime(),
                 newTask.deadlineDate(),
+                null,
                 newTask.priority()
         );
 
@@ -68,6 +70,7 @@ public class TaskService {
                 updateTask.status(),
                 updateTask.createDateTime(),
                 updateTask.deadlineDate(),
+                updateTask.doneDateTime(),
                 updateTask.priority()
         );
 
@@ -91,6 +94,7 @@ public class TaskService {
                 task.getStatus(),
                 task.getCreateDateTime(),
                 task.getDeadlineDate(),
+                task.getDoneDateTime(),
                 task.getPriority()
         );
     }
@@ -114,5 +118,36 @@ public class TaskService {
 
         TaskEntity saveTask = repository.save(task);
         return toTask(saveTask);
+    }
+
+    public Task completeTask(Long id) {
+        TaskEntity task = repository.findById(id).orElseThrow(
+                () -> new EntityNotFoundException("No task with `id`=" + id)
+        );
+
+        if (task.getAssignedUserId() == null) {
+            throw new IllegalArgumentException("For task with `id`=" + id + "user is not assigned");
+        }
+
+        if (task.getDeadlineDate() == null) {
+            throw new IllegalArgumentException("For task with `id`=" + id + "no deadline date");
+        }
+
+        task.setStatus(TaskStatus.DONE);
+        task.setDoneDateTime(LocalDateTime.now());
+
+        TaskEntity doneTask = new TaskEntity(
+                task.getId(),
+                task.getCreatorId(),
+                task.getAssignedUserId(),
+                task.getStatus(),
+                task.getCreateDateTime(),
+                task.getDeadlineDate(),
+                task.getDoneDateTime(),
+                task.getPriority()
+        );
+
+        repository.save(doneTask);
+        return toTask(doneTask);
     }
 }

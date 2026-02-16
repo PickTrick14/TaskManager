@@ -23,8 +23,7 @@ public class TaskEntity {
     @Column(name = "id")
     private Long id;
 
-    @NotNull
-    @Column(name = "creatorId")
+    @Column(name = "creatorId", nullable = false)
     private Long creatorId;
 
     @Column(name = "assignedUserId")
@@ -40,6 +39,9 @@ public class TaskEntity {
 
     @Column(name = "deadlineDate")
     private LocalDateTime deadlineDate;
+
+    @Column(name = "doneDateTime")
+    private LocalDateTime doneDateTime;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "priority")
