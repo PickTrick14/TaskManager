@@ -1,10 +1,14 @@
 package com.picktrick.lectureproject.service;
 
+import com.picktrick.lectureproject.configuration.PageConfiguration;
 import com.picktrick.lectureproject.db.entity.*;
+import com.picktrick.lectureproject.db.repository.TaskFilter;
 import com.picktrick.lectureproject.db.repository.TaskRepository;
 import com.picktrick.lectureproject.meta.Task;
+import com.picktrick.lectureproject.meta.TaskMapper;
 import com.picktrick.lectureproject.meta.TaskStatus;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -13,9 +17,13 @@ import java.util.*;
 @Service
 public class TaskService {
     private final TaskRepository repository;
+    private final TaskMapper mapper;
+    private final PageConfiguration pageConf;
 
-    public TaskService(TaskRepository repository) {
+    public TaskService(TaskRepository repository, TaskMapper mapper, PageConfiguration pageConf) {
         this.repository = repository;
+        this.mapper = mapper;
+        this.pageConf = pageConf;
     }
 
     public Task getTaskById(Long id) {
@@ -23,11 +31,24 @@ public class TaskService {
                 () -> new EntityNotFoundException("No task with `id`=" + id)
         );
 
-        return toTask(task);
+        return mapper.toTask(task);
     }
 
-    public List<Task> getAllTasks() {
-        return repository.findAll().stream().map(this::toTask).toList();
+    public List<Task> getTasksByFilter(TaskFilter filter) {
+        Integer pageSize = filter.pageSize() != null ? filter.pageSize() : pageConf.defaultSize();
+        Integer pageNum = filter.pageNum() != null ? filter.pageNum() : pageConf.defaultNum();
+
+        Pageable page = Pageable.ofSize(pageSize).withPage(pageNum);
+
+        List<TaskEntity> tasks = repository.findAllByFilter(
+                filter.creatorId(),
+                filter.assignedUserId(),
+                filter.status(),
+                filter.priority(),
+                page
+        );
+
+        return tasks.stream().map(mapper::toTask).toList();
     }
 
     public Task createTask(Task newTask) {
@@ -39,19 +60,10 @@ public class TaskService {
             throw new IllegalArgumentException("Deadline date is after than creation date");
         }
 
-        TaskEntity task = new TaskEntity(
-                null,
-                newTask.creatorId(),
-                newTask.assignedUserId(),
-                TaskStatus.CREATED,
-                newTask.createDateTime(),
-                newTask.deadlineDate(),
-                null,
-                newTask.priority()
-        );
+        TaskEntity task = mapper.toEntity(newTask);
 
         repository.save(task);
-        return toTask(task);
+        return mapper.toTask(task);
     }
 
     public Task updateTask(Long id, Task updateTask) {
@@ -63,19 +75,11 @@ public class TaskService {
             throw new IllegalArgumentException("Can't change status from `DONE` to `CREATED`");
         }
 
-        TaskEntity newTask = new TaskEntity(
-                oldTask.getId(),
-                updateTask.creatorId(),
-                updateTask.assignedUserId(),
-                updateTask.status(),
-                updateTask.createDateTime(),
-                updateTask.deadlineDate(),
-                updateTask.doneDateTime(),
-                updateTask.priority()
-        );
+        TaskEntity newTask = mapper.toEntity(updateTask);
+        newTask.setId(oldTask.getId());
 
         TaskEntity saveTask = repository.save(newTask);
-        return toTask(saveTask);
+        return mapper.toTask(saveTask);
     }
 
     public void deleteTask(Long id) {
@@ -84,19 +88,6 @@ public class TaskService {
         );
 
         repository.delete(oldTask);
-    }
-
-    public Task toTask(TaskEntity task) {
-        return new Task(
-                task.getId(),
-                task.getCreatorId(),
-                task.getAssignedUserId(),
-                task.getStatus(),
-                task.getCreateDateTime(),
-                task.getDeadlineDate(),
-                task.getDoneDateTime(),
-                task.getPriority()
-        );
     }
 
     public Task startTask(Long id) {
@@ -117,7 +108,7 @@ public class TaskService {
         task.setStatus(TaskStatus.IN_PROGRESS);
 
         TaskEntity saveTask = repository.save(task);
-        return toTask(saveTask);
+        return mapper.toTask(saveTask);
     }
 
     public Task completeTask(Long id) {
@@ -136,18 +127,7 @@ public class TaskService {
         task.setStatus(TaskStatus.DONE);
         task.setDoneDateTime(LocalDateTime.now());
 
-        TaskEntity doneTask = new TaskEntity(
-                task.getId(),
-                task.getCreatorId(),
-                task.getAssignedUserId(),
-                task.getStatus(),
-                task.getCreateDateTime(),
-                task.getDeadlineDate(),
-                task.getDoneDateTime(),
-                task.getPriority()
-        );
-
-        repository.save(doneTask);
-        return toTask(doneTask);
+        repository.save(task);
+        return mapper.toTask(task);
     }
 }

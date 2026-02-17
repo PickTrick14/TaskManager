@@ -1,5 +1,8 @@
 package com.picktrick.lectureproject.controller;
 
+import com.picktrick.lectureproject.db.repository.TaskFilter;
+import com.picktrick.lectureproject.meta.TaskPriority;
+import com.picktrick.lectureproject.meta.TaskStatus;
 import com.picktrick.lectureproject.service.TaskService;
 import com.picktrick.lectureproject.meta.Task;
 import jakarta.persistence.EntityNotFoundException;
@@ -12,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -26,9 +30,35 @@ public class TaskController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Task>> getAllTasks() {
-        log.info("Called `getAllTasks`");
-        return ResponseEntity.status(HttpStatus.OK).body(taskService.getAllTasks());
+    public ResponseEntity<List<Task>> getTasksByFilter(
+            @RequestParam Long creatorId,
+            @RequestParam Long assignedUserId,
+            @RequestParam TaskStatus status,
+            @RequestParam LocalDateTime createDateTime,
+            @RequestParam LocalDateTime deadlineDateTime,
+            @RequestParam LocalDateTime doneDateTime,
+            @RequestParam TaskPriority priority,
+            @RequestParam Integer pageSize,
+            @RequestParam Integer pageNum
+    ) {
+        log.info("Called `getTasksByFilter` with parameters `creatorId`:{}, `assignedUserId`:{}, `status`:{}," +
+                "createDateTime`:{}, `deadlineDateTime`:{}, `doneDateTime`:{}, `priority`:{}, " +
+                "`pageSize`:{}, `pageNum`:{}", creatorId, assignedUserId, status, createDateTime, deadlineDateTime,
+                doneDateTime, priority, pageSize, pageNum);
+
+        TaskFilter filter = new TaskFilter(
+                creatorId,
+                assignedUserId,
+                status,
+                createDateTime,
+                deadlineDateTime,
+                doneDateTime,
+                priority,
+                pageSize,
+                pageNum
+        );
+
+        return ResponseEntity.status(HttpStatus.OK).body(taskService.getTasksByFilter(filter));
     }
 
     @GetMapping("/{id}")
